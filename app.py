@@ -1,169 +1,288 @@
 import streamlit as st
 import numpy as np
 import matplotlib.pyplot as plt
-import math
-
-st.set_page_config(page_title="Analisis Kemiripan Dokumen", layout="wide")
-
-st.title(" Sistem Analisis Kemiripan Dokumen")
-st.write("Aplikasi ini menggunakan 5 Konsep Matematika Terapan: Kombinatorika, Himpunan, Matriks, Vektor, dan Logika Boolean.")
+import string
 
 # ==========================================
-# BAGIAN INPUT (BISA TEKS / UPLOAD FILE)
+# PAGE CONFIGURATION
 # ==========================================
-st.sidebar.header("Input Dokumen Uji")
-st.sidebar.write("Pilih metode untuk memasukkan dokumen:")
+st.set_page_config(
+    page_title="LexiScan - Document Similarity Analysis System",
+    page_icon="🔍",
+    layout="wide"
+)
 
-# Tombol pilihan metode input
-metode_input = st.sidebar.radio("Metode Input:", ("Ketik Teks Manual", "Upload File (.txt)"))
-
-doc1 = ""
-doc2 = ""
-
-if metode_input == "Ketik Teks Manual":
-    doc1 = st.sidebar.text_area("Dokumen 1:", "Namaku kevin aku suka olahraga, menggambar dan bermain game.")
-    doc2 = st.sidebar.text_area("Dokumen 2:", "Nama saya kevin saya suka berolahraga, melukis dan bermain game.")
-else:
-    st.sidebar.info("siapkan file berformat .txt terus upload ya bro")
-    file1 = st.sidebar.file_uploader("Upload Dokumen 1 (.txt)", type=["txt"])
-    file2 = st.sidebar.file_uploader("Upload Dokumen 2 (.txt)", type=["txt"])
+# ==========================================
+# MATHEMATICAL & PREPROCESSING FUNCTIONS
+# ==========================================
+def preprocess_text(text):
+    """
+    Standard preprocessing: Case folding, punctuation stripping, 
+    and whitespace unigram tokenization.
+    """
+    # 1. Case Folding
+    text_lower = text.lower()
     
-    if file1 is not None:
-        doc1 = file1.read().decode("utf-8") # Membaca isi file menjadi teks
-        st.sidebar.success("File 1 berhasil dibaca!")
-    if file2 is not None:
-        doc2 = file2.read().decode("utf-8")
-        st.sidebar.success("File 2 berhasil dibaca!")
-
-st.divider()
-
-# Cek apakah dokumen sudah terisi
-if not doc1 or not doc2:
-    st.warning(" Silakan lengkapi input Dokumen 1 dan Dokumen 2 di panel sebelah kiri terlebih dahulu untuk melihat hasil analisis.")
-else:
-    # Menampilkan cuplikan teks yang sedang dianalisis
-    with st.expander("Tampilkan Isi Teks Asli yang Dianalisis"):
-        st.write("**Teks Dokumen 1:**", doc1)
-        st.write("**Teks Dokumen 2:**", doc2)
-
-    # Membersihkan dan memecah teks menjadi array kata dasar (lowecase)
-    words1 = doc1.lower().replace(".", "").replace(",", "").replace("\n", " ").split()
-    words2 = doc2.lower().replace(".", "").replace(",", "").replace("\n", " ").split()
-
-    # ==========================================
-    # 1. KONSEP KOMBINATORIKA
-    # ==========================================
-    st.header("1. Kombinasi Perbandingan (Kombinatorika)")
-    st.write("Jika sistem ini digunakan untuk mengecek banyak dokumen di kelas, berapa banyak pasangan pengecekan yang terjadi?")
-    st.latex(r"C(n, r) = \frac{n!}{r!(n-r)!}")
-
-    n_docs = st.number_input("Misalkan ada jumlah dokumen sebanyak (n):", min_value=2, value=5)
-    kombinasi = math.comb(n_docs, 2)
-    st.info(f"Jika ada **{n_docs} dokumen**, maka sistem harus melakukan **{kombinasi} kali** komputasi pengecekan pasangan.")
-
-
-    # ==========================================
-    # 2. KONSEP HIMPUNAN (Jaccard Similarity)
-    # ==========================================
-    st.header("2. Analisis Himpunan Kata (Irisan & Gabungan)")
-    st.write("Mengubah dokumen menjadi Himpunan (Set) kata unik, lalu membandingkannya menggunakan *Jaccard Similarity*.")
-    st.latex(r"J(A,B) = \frac{|A \cap B|}{|A \cup B|}")
-
-    set_A = set(words1)
-    set_B = set(words2)
-
-    irisan = set_A.intersection(set_B)
-    gabungan = set_A.union(set_B)
-    jaccard_sim = len(irisan) / len(gabungan) if len(gabungan) > 0 else 0
-
-    col1, col2 = st.columns(2)
-    with col1:
-        with st.expander("Lihat Himpunan Kata Dokumen 1 (A)"):
-            st.write(set_A)
-        with st.expander("Lihat Himpunan Kata Dokumen 2 (B)"):
-            st.write(set_B)
-    with col2:
-        with st.expander("Lihat Kata yang Beririsan"):
-            st.write(irisan)
-        st.success(f"**Skor Jaccard Similarity:** {jaccard_sim:.4f} ({jaccard_sim*100:.1f}%)")
-
-
-    # ==========================================
-    # 3. KONSEP MATRIKS (Term-Document Matrix)
-    # ==========================================
-    st.header("3. Representasi Matriks (Term-Document)")
-    st.write("Menggabungkan semua kata unik, lalu membuat matriks frekuensi kemunculan kata per dokumen.")
-
-    semua_kata_unik = list(gabungan)
-    vektor_A = [words1.count(kata) for kata in semua_kata_unik]
-    vektor_B = [words2.count(kata) for kata in semua_kata_unik]
-
-    matriks_td = np.array([vektor_A, vektor_B])
+    # 2. Punctuation Stripping
+    # Remove punctuation
+    translator = str.maketrans('', '', string.punctuation)
+    text_no_punc = text_lower.translate(translator)
     
-    with st.expander("Tampilkan Matriks Frekuensi (Baris = Dokumen, Kolom = Kata)"):
-        st.code(str(matriks_td))
+    # 3. Tokenization (Whitespace-based split)
+    tokens = text_no_punc.split()
+    return tokens
 
+def calculate_jaccard(tokens1, tokens2):
+    """
+    Calculates Jaccard Similarity based on unique sets of tokens.
+    J(A, B) = |A ∩ B| / |A ∪ B|
+    """
+    set1 = set(tokens1)
+    set2 = set(tokens2)
+    
+    intersection = set1.intersection(set2)
+    union = set1.union(set2)
+    
+    if len(union) == 0:
+        return 0.0, set(), set()
+    
+    jaccard_score = len(intersection) / len(union)
+    return jaccard_score, intersection, union
 
-    # ==========================================
-    # 4. KONSEP VEKTOR (Cosine Similarity)
-    # ==========================================
-    st.header("4. Analisis Kemiripan Vektor (Cosine Similarity)")
-    st.write("Membaca baris matriks sebagai Vektor, lalu mengukur sudut kemiripannya.")
-    st.latex(r"\cos(\theta) = \frac{\mathbf{A} \cdot \mathbf{B}}{\|\mathbf{A}\| \|\mathbf{B}\|}")
+def calculate_cosine(tokens1, tokens2):
+    """
+    Calculates Cosine Similarity using a basic Bag-of-Words frequency vector.
+    cos(theta) = (A • B) / (||A|| * ||B||)
+    """
+    if not tokens1 or not tokens2:
+        return 0.0, {}
 
-    vA = np.array(vektor_A)
-    vB = np.array(vektor_B)
-
-    # Menghindari pembagian dengan nol jika dokumen kosong
-    dot_product = np.dot(vA, vB)
-    norm_a = np.linalg.norm(vA)
-    norm_b = np.linalg.norm(vB)
-
-    cosine_sim = dot_product / (norm_a * norm_b) if (norm_a * norm_b) > 0 else 0
-
-    with st.expander("Tampilkan Vektor A dan Vektor B"):
-        st.write(f"- Vektor A: {vA}")
-        st.write(f"- Vektor B: {vB}")
+    # Combined vocabulary (Unique keywords)
+    vocab = sorted(list(set(tokens1 + tokens2)))
+    
+    # Frequency maps
+    freq1 = {word: tokens1.count(word) for word in vocab}
+    freq2 = {word: tokens2.count(word) for word in vocab}
+    
+    # Vectors
+    vec1 = np.array([freq1[word] for word in vocab])
+    vec2 = np.array([freq2[word] for word in vocab])
+    
+    # Mathematical calculations
+    dot_product = np.dot(vec1, vec2)
+    norm1 = np.linalg.norm(vec1)
+    norm2 = np.linalg.norm(vec2)
+    
+    if norm1 == 0 or norm2 == 0:
+        return 0.0, {}
         
-    st.success(f"**Skor Cosine Similarity:** {cosine_sim:.4f} ({cosine_sim*100:.1f}%)")
+    cosine_score = dot_product / (norm1 * norm2)
+    
+    # Return vocabulary distribution for visualization
+    dist_data = {word: (freq1[word], freq2[word]) for word in vocab}
+    return cosine_score, dist_data
 
-    # VISUALISASI GRAFIK
-    st.write("### Grafik Perbandingan Similarity")
-    fig, ax = plt.subplots(figsize=(5, 3))
-    metode = ['Jaccard (Himpunan)', 'Cosine (Vektor)']
-    nilai = [jaccard_sim, cosine_sim]
+# ==========================================
+# SIDEBAR CONTROL PANEL
+# ==========================================
+st.sidebar.image("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS8Xh_1n22u37rP8Q-7W3bSAt41qg0H6B2tWA&s", use_column_width=True) # Optional Uni logo placeholder
+st.sidebar.title("LexiScan Admin")
+st.sidebar.subheader("Configuration Panel")
 
-    ax.bar(metode, nilai, color=['#FF9999', '#66B2FF'])
-    ax.set_ylim(0, 1.1)
-    ax.set_ylabel('Nilai Kemiripan (0 - 1)')
-    ax.set_title('Perbandingan Algoritma Matematika')
-    for i, v in enumerate(nilai):
-        ax.text(i, v + 0.05, f"{v:.2f}", ha='center')
+# Dual input mode toggle
+input_mode = st.sidebar.radio(
+    "Choose Input Method:",
+    ("Type / Paste Text Manually", "Upload File (.txt)")
+)
 
-    st.pyplot(fig)
+st.sidebar.info(
+    "🔬 **About This System**\n\n"
+    "LexiScan is a transparent white-box analysis tool integrating Combinatorics, Set Theory (Jaccard), "
+    "Vector Geometry (Cosine), and Boolean Decision logic to evaluate document similarity."
+)
 
+# ==========================================
+# MAIN CONTAINER & INTERFACE
+# ==========================================
+st.title("LEXISCAN")
+st.subheader("Document Similarity Analysis System")
+st.markdown("---")
 
-    # ==========================================
-    # 5. KONSEP LOGIKA BOOLEAN (Aturan Keputusan)
-    # ==========================================
-    st.header("5. Keputusan Plagiarisme (Logika Boolean)")
-    st.write("Menentukan hasil akhir dengan kombinasi gerbang logika AND / OR dari skor metrik sebelumnya.")
+# Handling the inputs depending on the selected mode
+doc1_text = ""
+doc2_text = ""
 
-    st.code("""
-    if (cosine_sim > 0.8 AND jaccard_sim > 0.6) OR (irisan == gabungan):
-        status = "PLAGIAT KELAS BERAT"
-    elif cosine_sim > 0.5 OR jaccard_sim > 0.4:
-        status = "TERINDIKASI PARAFRASE / MIRIP"
+if input_mode == "Type / Paste Text Manually":
+    col_in1, col_in2 = st.columns(2)
+    with col_in1:
+        st.markdown("### Document 1")
+        doc1_text = st.text_area(
+            "Enter original text or reference assignment:", 
+            value="Namaku kevin aku suka olahraga, menggambar dan bermain game.",
+            height=150, 
+            key="doc1"
+        )
+    with col_in2:
+        st.markdown("### Document 2")
+        doc2_text = st.text_area(
+            "Enter target text to compare (e.g., paraphrased attempt):", 
+            value="Nama saya kevin saya suka berolahraga, melukis dan bermain game.",
+            height=150, 
+            key="doc2"
+        )
+else: # File Upload Mode
+    col_up1, col_up2 = st.columns(2)
+    with col_up1:
+        st.markdown("### Upload Document 1")
+        file1 = st.file_uploader("Choose first .txt file", type="txt", key="f1")
+        if file1:
+            doc1_text = file1.read().decode("utf-8")
+            st.text_area("Preview D1", doc1_text, height=100, disabled=True)
+    with col_up2:
+        st.markdown("### Upload Document 2")
+        file2 = st.file_uploader("Choose second .txt file", type="txt", key="f2")
+        if file2:
+            doc2_text = file2.read().decode("utf-8")
+            st.text_area("Preview D2", doc2_text, height=100, disabled=True)
+
+# Trigger button
+analyze_btn = st.button("Run Plagiarism & Similarity Analysis", type="primary")
+
+if analyze_btn or (doc1_text and doc2_text and input_mode == "Upload File (.txt)"):
+    if not doc1_text.strip() or not doc2_text.strip():
+        st.warning("⚠️ Please provide text for both Document 1 and Document 2 before continuing.")
     else:
-        status = "DOKUMEN AMAN (TIDAK MIRIP)"
-    """, language="python")
+        # Preprocessing Data
+        tokens1 = preprocess_text(doc1_text)
+        tokens2 = preprocess_text(doc2_text)
+        
+        # Calculate scores
+        jaccard_score, j_intersection, j_union = calculate_jaccard(tokens1, tokens2)
+        cosine_score, bow_distribution = calculate_cosine(tokens1, tokens2)
+        
+        # Convert to percentages for UI display
+        jaccard_pct = jaccard_score * 100
+        cosine_pct = cosine_score * 100
 
-    # Evaluasi logika akhir
-    if (cosine_sim > 0.8 and jaccard_sim > 0.6) or (set_A == set_B):
-        status = ":red[WAH GAWAT...!! COPY PASTE INIMAH!]"
-    elif (cosine_sim > 0.5) or (jaccard_sim > 0.4):
-        status = ":orange[SUS....! (MIRIP!)]"
-    else:
-        status = ":green[DOKUMEN AMAN (TIDAK MIRIP)]"
+        # ==========================================
+        # STEP 1 & 2: REVEALING TEXT PROCESSING (WHITE-BOX INSPECTORS)
+        # ==========================================
+        st.markdown("## 1. Text Preprocessing & Tokens View (White-Box Audit)")
+        with st.expander("🔍 Click to inspect Tokenizer & Set Overlaps Details"):
+            col_exp1, col_exp2 = st.columns(2)
+            with col_exp1:
+                st.markdown("**Document 1 Tokens**")
+                st.write(f"Total Count: {len(tokens1)} | Unique Vocabulary: {len(set(tokens1))}")
+                st.code(f"{tokens1}")
+                
+            with col_exp2:
+                st.markdown("**Document 2 Tokens**")
+                st.write(f"Total Count: {len(tokens2)} | Unique Vocabulary: {len(set(tokens2))}")
+                st.code(f"{tokens2}")
+                
+            st.markdown("---")
+            st.markdown("**Unique Tokens Intersection** *(Word Overlaps)*")
+            st.code(f"{list(j_intersection)} (Count: {len(j_intersection)})")
+            
+            st.markdown("**Unique Tokens Union** *(Combined Vocabulary)*")
+            st.code(f"{list(j_union)} (Count: {len(j_union)})")
 
-    st.markdown(f"### **KESIMPULAN AKHIR SISTEM:** {status}")
+        # ==========================================
+        # STEP 3: COMPARATIVE ANALYSIS AND METRIC GRAPH
+        # ==========================================
+        st.markdown("## 2. Quantitative Algorithms Comparison")
+        col_res, col_chart = st.columns([1, 1])
+        
+        with col_res:
+            st.markdown("#### Mathematical Similarity Metrics")
+            
+            # Show Jaccard
+            st.metric(
+                label="Jaccard Similarity Score (Set Cardinality)", 
+                value=f"{jaccard_pct:.1f}%",
+                help="Proportion of overlapping words out of the unique total words. Strictly penalizes non-identical vocabulary."
+            )
+            # Show Cosine
+            st.metric(
+                label="Cosine Similarity Score (Vector Angle)", 
+                value=f"{cosine_pct:.1f}%",
+                help="Angle based on how closely word-frequency patterns align in vector space. Highly resilient to paraphrasing."
+            )
+        
+        with col_chart:
+            # Matplotlib Visual
+            fig, ax = plt.subplots(figsize=(6, 3.5))
+            algorithms = ['Jaccard Similarity', 'Cosine Similarity']
+            scores = [jaccard_pct, cosine_pct]
+            colors = ['#1E293B', '#2563EB']  # Dark Navy & Cobalt Blue
+            
+            bars = ax.bar(algorithms, scores, color=colors, width=0.5)
+            ax.set_ylabel('Similarity (%)', fontsize=10, fontweight='bold')
+            ax.set_ylim(0, 105)
+            ax.set_title('Algorithms Comparative Metric View', fontsize=12, fontweight='bold', pad=10)
+            
+            # Adding percentage text on top of bars
+            for bar in bars:
+                height = bar.get_height()
+                ax.text(
+                    bar.get_x() + bar.get_width()/2.0, 
+                    height + 2, 
+                    f'{height:.1f}%', 
+                    ha='center', 
+                    va='bottom', 
+                    fontsize=10, 
+                    fontweight='bold'
+                )
+            
+            # Formatting border & styling
+            ax.spines['top'].set_visible(False)
+            ax.spines['right'].set_visible(False)
+            plt.tight_layout()
+            st.pyplot(fig)
+
+        # ==========================================
+        # STEP 4: BOOLEAN LOGIC DECISION ENGINE
+        # ==========================================
+        st.markdown("## 3. Inferential Logic Decision Output")
+        
+        # Checking condition status 
+        # Using calibrated short-text bounds: 
+        # Red > 75% Cosine AND > 55% Jaccard OR 100% exact match 
+        # Orange > 45% Cosine OR > 35% Jaccard
+        is_exact_match = (set(tokens1) == set(tokens2))
+        
+        if (cosine_score > 0.75 and jaccard_score > 0.55) or is_exact_match:
+            status = "⚠️ INDICATION OF HIGH LEXICAL SIMILARITY"
+            st_color = "red"
+            st_desc = "Both mathematical vector angle and unique keyword overlap scores have breached the primary safety threshold. High lexical copy-paste patterns are present. Inspect closely."
+        elif (cosine_score > 0.45) or (jaccard_score > 0.35):
+            status = "🔸 INDICATION OF PARTIAL SIMILARITY (PARAPHRASE)"
+            st_color = "orange"
+            st_desc = "A mild to moderate amount of identical unigram overlaps has been detected. There are strong markers of paraphrasing, word substitution, or structural swapping."
+        else:
+            status = "✅ NO SIGNIFICANT SIMILARITY DETECTED (ORIGINAL)"
+            st_color = "green"
+            st_desc = "Document values are below danger benchmarks. Evaluated text contains unique terminology, indicating distinct topical coverage or safe, original vocabulary structures."
+            
+        # Display Box in Streamlit with dynamic color
+        if st_color == "red":
+            st.error(f"### {status}\n\n**Evaluation:** {st_desc}\n\n*Applied Boolean Path:* `(Cosine > 75% AND Jaccard > 55%) OR (Exact Set Match)`")
+        elif st_color == "orange":
+            st.warning(f"### {status}\n\n**Evaluation:** {st_desc}\n\n*Applied Boolean Path:* `(Cosine > 45%) OR (Jaccard > 35%)`")
+        else:
+            st.success(f"### {status}\n\n**Evaluation:** {st_desc}\n\n*Applied Boolean Path:* `No threshold breached`")
+
+        # Visual Table of Lexical BOW distribution
+        with st.expander("📊 Inspect Terms Frequency & Vector Distributions"):
+            st.write("Vocabulary Distribution Table:")
+            # Display sorted list
+            vocab_items = sorted(list(bow_distribution.keys()))
+            
+            # Simple markdown table construction for robustness
+            table_header = "| No | Token Vocab | Doc 1 (Freq) | Doc 2 (Freq) |\n| :--- | :--- | :---: | :---: |"
+            table_rows = []
+            for idx, word in enumerate(vocab_items, start=1):
+                f1, f2 = bow_distribution[word]
+                table_rows.append(f"| {idx} | **{word}** | {f1} | {f2} |")
+                
+            st.markdown(table_header + "\n" + "\n".join(table_rows))
