@@ -118,7 +118,7 @@ if input_mode == "Type / Paste Text Manually":
         st.markdown("### Document 1")
         doc1_text = st.text_area(
             "Enter original text or reference assignment:", 
-            value="Namaku kevin aku suka olahraga, menggambar dan bermain game.",
+            value="My name is Kevin. Enter text here....",
             height=150, 
             key="doc1"
         )
@@ -126,7 +126,7 @@ if input_mode == "Type / Paste Text Manually":
         st.markdown("### Document 2")
         doc2_text = st.text_area(
             "Enter target text to compare (e.g., paraphrased attempt):", 
-            value="Nama saya kevin saya suka berolahraga, melukis dan bermain game.",
+            value="My name is Kevin. You can enter text here....",
             height=150, 
             key="doc2"
         )
