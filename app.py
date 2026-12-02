@@ -82,18 +82,16 @@ if input_mode == "Type / Paste Text Manually":
     with col_in1:
         st.markdown("### Document 1")
         doc1_text = st.text_area(
-            "Original / Reference Text:", 
-            value="Namaku kevin aku suka olahraga, menggambar dan bermain game.",
-            placeholder="Enter first text here...",
+            "Enter original text or reference assignment:", 
+            value="My name is Kevin. Enter text here....",
             height=150, 
             key="doc1"
         )
     with col_in2:
         st.markdown("### Document 2")
         doc2_text = st.text_area(
-            "Target / Comparison Text:", 
-            value="Nama saya kevin saya suka berolahraga, melukis dan bermain game.",
-            placeholder="Enter second text here...",
+            "Enter target text to compare (e.g., paraphrased attempt):", 
+            value="My name is Kevin. You can enter text here....",
             height=150, 
             key="doc2"
         )
@@ -104,13 +102,13 @@ else:
         file1 = st.file_uploader("Choose first .txt file", type="txt", key="f1")
         if file1:
             doc1_text = file1.read().decode("utf-8")
-            st.text_area("Preview Document 1", doc1_text, height=100, disabled=True)
+            st.text_area("Preview D1", doc1_text, height=100, disabled=True)
     with col_up2:
         st.markdown("### Upload Document 2")
         file2 = st.file_uploader("Choose second .txt file", type="txt", key="f2")
         if file2:
             doc2_text = file2.read().decode("utf-8")
-            st.text_area("Preview Document 2", doc2_text, height=100, disabled=True)
+            st.text_area("Preview D2", doc2_text, height=100, disabled=True)
 
 analyze_btn = st.button("Analyze Similarity", type="primary")
 
